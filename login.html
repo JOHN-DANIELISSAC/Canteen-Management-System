@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · VCW Smart Canteen</title>
+  <meta name="theme-color" content="#0a3a23">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/css/style.css">
+</head>
+<body>
+  <main class="auth">
+    <aside class="auth-art">
+      <div class="bgimg" id="authBg"></div>
+      <div>
+        <span class="eyebrow light">Vellalar College for Women</span>
+        <h1 class="display lines mt" id="artTitle">Welcome to the<br><em style="color:var(--gold-2)">Smart Canteen</em>.</h1>
+        <p data-reveal id="artText">Sign in with your college login details to order from Annapoorna Canteen, Kaveri Kitchen or Madhuram Bakery.</p>
+      </div>
+      <div class="auth-list stagger" id="artList"></div>
+    </aside>
+
+    <section class="auth-form">
+      <div class="auth-card" data-reveal>
+        <span class="eyebrow">Secure sign-in</span>
+        <h2 id="formTitle">Student login</h2>
+        <p class="muted" id="formSub">Use your register number and ERP password.</p>
+
+        <div class="role-tabs" role="tablist">
+          <i class="slider" id="slider"></i>
+          <button type="button" data-role="student" class="on">Student<small>Order food</small></button>
+          <button type="button" data-role="staff">Staff<small>Canteen counter</small></button>
+          <button type="button" data-role="admin">Admin<small>Management</small></button>
+        </div>
+
+        <form class="form-grid" id="loginForm" autocomplete="on" novalidate>
+          <div id="dynFields" class="form-grid"></div>
+          <label class="field"><span>Password</span>
+            <div class="pw-wrap"><input id="pw" type="password" required autocomplete="current-password" placeholder="••••••••"><button type="button" id="pwToggle">Show</button></div>
+          </label>
+          <div class="form-foot">
+            <label><input type="checkbox" checked> Keep me signed in</label>
+            <a href="rules.html#help">Need help?</a>
+          </div>
+          <div class="form-error" id="err"></div>
+          <button class="btn block" type="submit" id="submitBtn">Sign in <span class="arr">→</span></button>
+          <p class="muted center" style="font-size:13px;margin:4px 0 0">By signing in you agree to the <a href="rules.html" style="color:var(--emerald);font-weight:700">canteen rules &amp; discipline policy</a>.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/pages/login.js"></script>
+</body>
+</html>

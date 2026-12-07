@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VCW Smart Canteen · Vellalar College for Women</title>
+  <meta name="description" content="Order breakfast, lunch and snacks from the three campus canteens of Vellalar College for Women. Pre-order before 10 AM, pay with GPay, collect at the counter.">
+  <meta name="theme-color" content="#0a3a23">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/css/style.css">
+</head>
+<body>
+  <main>
+    <!-- ───── Hero ───── -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="eyebrow" data-reveal>Smart Canteen · Est. for VCW students</span>
+          <h1 class="display lines">Order ahead,<br><em>dine</em> like royalty<br>on campus.</h1>
+          <p class="lede" data-reveal style="--d:300">Three campus kitchens, one tidy app. Pre-order breakfast and lunch before 10 AM, grab snacks anytime, pay with GPay and walk straight to the counter when your token turns green.</p>
+          <div class="hero-cta" data-reveal style="--d:450">
+            <a class="btn gold" href="login.html?role=student">Order your meal <span class="arr">→</span></a>
+            <a class="btn ghost" href="rules.html">How it works</a>
+          </div>
+          <div class="hero-meta stagger">
+            <div><b>3</b><span>Campus outlets</span></div>
+            <div><b>10:00</b><span>AM pre-order cut-off</span></div>
+            <div><b>1:00</b><span>PM lunch pickup</span></div>
+            <div><b>0</b><span>Queues for paid tokens</span></div>
+          </div>
+        </div>
+
+        <div class="hero-art" data-reveal="scale" style="--d:200">
+          <div class="medallion"></div>
+          <svg class="ring-text" viewBox="0 0 300 300" aria-hidden="true">
+            <defs><path id="circ" d="M150,150 m-128,0 a128,128 0 1,1 256,0 a128,128 0 1,1 -256,0"/></defs>
+            <text><textPath href="#circ">Annapoorna ✦ Kaveri Kitchen ✦ Madhuram Bakery ✦ Vellalar College for Women ✦</textPath></text>
+          </svg>
+          <div class="plate p1" data-par="-0.05"><span data-img="meals" data-alt="South Indian meals"></span></div>
+          <div class="plate p2"><span data-img="dosa" data-alt="Masala dosa"></span></div>
+          <div class="plate p3"><span data-img="coffee" data-alt="Filter coffee"></span></div>
+          <div class="plate p4"><span data-img="cupcake" data-alt="Cupcakes"></span></div>
+          <div class="float-card f1">
+            <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg></span>
+            <div><b>Token AN-114 is ready</b><small>Annapoorna · Counter 2</small></div>
+          </div>
+          <div class="float-card f2">
+            <span class="ic" style="background:#f1e5c4;color:#6e5212">₹</span>
+            <div><b>Paid ₹85 via GPay</b><small>Lunch · pickup 1:00 PM</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track" id="marquee"></div>
+    </div>
+
+    <!-- ───── Statement + stats ───── -->
+    <section class="block">
+      <div class="wrap">
+        <span class="eyebrow">Why a smart canteen</span>
+        <p class="statement mt" data-ink>No more crowding the counter in the ten-minute break. Choose your canteen, place your order before ten, pay in a tap and collect your food warm, on time, with a token that tells you exactly when it is ready.</p>
+        <div class="stats">
+          <div class="stat"><i class="rule draw"></i><b data-count="45">0</b><span>Dishes across three kitchens</span></div>
+          <div class="stat"><i class="rule draw" style="transition-delay:.15s"></i><b data-count="2" data-suf=" hrs">0</b><span>Daily pre-order window</span></div>
+          <div class="stat"><i class="rule draw" style="transition-delay:.3s"></i><b data-count="100" data-suf="%">0</b><span>Vegetarian, campus-made</span></div>
+          <div class="stat"><i class="rule draw" style="transition-delay:.45s"></i><b data-count="4">0</b><span>Steps from menu to plate</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───── Outlets ───── -->
+    <section class="block" id="outlets" style="padding-top:20px">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><span class="eyebrow">Our canteens</span><h2 class="h2 lines">Three kitchens,<br><em>one</em> campus table.</h2></div>
+          <p class="lede" data-reveal style="max-width:42ch">Each outlet keeps its own timings and payment rules. Pick one, and the menu shows only what can be ordered right now.</p>
+        </div>
+        <div class="outlets" id="outletCards"></div>
+      </div>
+    </section>
+
+    <!-- ───── Timeline ───── -->
+    <section class="block" style="padding-top:30px">
+      <div class="wrap">
+        <div class="sec-head">
+          <div><span class="eyebrow">A day at the canteen</span><h2 class="h2 lines">The schedule,<br><em>at a glance</em>.</h2></div>
+        </div>
+        <div class="timeline stagger" id="timeline">
+          <div class="tl" data-from="480" data-to="600"><div class="t">8 – 10</div><h4>Breakfast &amp; pre-orders</h4><p>Order breakfast to eat now and pre-order lunch. Online ordering closes sharp at 10:00 AM.</p></div>
+          <div class="tl" data-from="765" data-to="810"><div class="t">12:45</div><h4>Bakery handover</h4><p>Madhuram Bakery releases lunch bakes and cake pre-orders.</p></div>
+          <div class="tl" data-from="780" data-to="840"><div class="t">1:00</div><h4>Lunch pickup</h4><p>Annapoorna and Kaveri hand over pre-ordered lunches. Kaveri cooks on the spot.</p></div>
+          <div class="tl" data-from="960" data-to="1020"><div class="t">4 – 5</div><h4>Evening</h4><p>Tea, snacks, cakes and cupcakes. Snacks can be bought anytime in service hours.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───── How it works ───── -->
+    <section class="block royal">
+      <div class="wrap" style="position:relative">
+        <span class="eyebrow light">How it works</span>
+        <h2 class="h2 lines mt">From menu to plate<br>in <em>four</em> steps.</h2>
+        <div class="steps">
+          <div class="step" data-reveal><i class="rule draw"></i><div class="num">i.</div><h4>Sign in</h4><p>Use your college register number to log in as a student.</p></div>
+          <div class="step" data-reveal style="--d:120"><i class="rule draw"></i><div class="num">ii.</div><h4>Choose &amp; add</h4><p>Pick a canteen, browse Breakfast, Lunch or Snacks and add items to your cart.</p></div>
+          <div class="step" data-reveal style="--d:240"><i class="rule draw"></i><div class="num">iii.</div><h4>Pay by GPay</h4><p>Scan the QR for the exact amount before 10 AM. Kaveri Kitchen also takes cash at pickup.</p></div>
+          <div class="step" data-reveal style="--d:360"><i class="rule draw"></i><div class="num">iv.</div><h4>Collect</h4><p>Get notified when your token is ready, show the pickup code and collect at the counter.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───── CTA ───── -->
+    <section class="block">
+      <div class="wrap">
+        <div class="cta-band" data-reveal="scale">
+          <div>
+            <span class="eyebrow light">Ready when you are</span>
+            <h2 class="h2 mt">Hungry before the bell?<br><em style="color:var(--gold-2)">Order now.</em></h2>
+          </div>
+          <div class="btns">
+            <a class="btn gold" href="login.html?role=student">Student login <span class="arr">→</span></a>
+            <a class="btn light" href="login.html?role=staff">Staff</a>
+            <a class="btn light" href="login.html?role=admin">Admin</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/pages/home.js"></script>
+</body>
+</html>

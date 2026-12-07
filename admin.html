@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · VCW Smart Canteen</title>
+  <meta name="theme-color" content="#0a3a23">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/css/style.css">
+</head>
+<body>
+  <main class="app">
+    <div class="wrap">
+      <div class="app-head">
+        <div>
+          <div class="crumbs"><span>Administration</span> <span>/</span> <span id="crumb">Dashboard</span></div>
+          <h1 class="lines" id="pageTitle">Canteen <em>control room</em></h1>
+        </div>
+        <div class="tools">
+          <span class="chip green" id="liveChip">● Live · updates instantly</span>
+        </div>
+      </div>
+      <div class="admin-layout">
+        <nav class="side" id="side"></nav>
+        <section id="main"></section>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="/src/pages/admin.js"></script>
+</body>
+</html>
