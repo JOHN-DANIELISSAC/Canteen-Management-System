@@ -1,9 +1,9 @@
 # VCW Smart Canteen — Canteen Management System
 
 A web-based canteen ordering and management system for **Vellalar College for Women, Erode**.
-Students pre-order food from the three campus outlets, pay with GPay and collect at the counter.
-Canteen staff run a live kitchen board, and the administration sees every order, the food
-schedule, menus and reports in one place.
+Students and staff create an account (ID + mobile number + password), order food from the three
+campus outlets, pay with GPay and collect at the counter. All monitoring — the live kitchen board,
+order lists, menus, accounts and reports — is in the admin panel.
 
 ## The three outlets
 
@@ -25,10 +25,10 @@ by the time of day: breakfast and lunch are ordered 8:00 – 10:00 AM, and snack
 | Page | Who | What it does |
 |---|---|---|
 | `index.html` | Everyone | Landing page: outlets, daily schedule, how it works |
-| `login.html` | Everyone | Student, Staff and Admin sign-in |
-| `student.html` | Students | Choose canteen → menu → cart → GPay QR (exact amount) → token → **My Orders** with live tracking and "food is ready" notifications |
-| `staff.html` | Canteen staff | Kitchen board per canteen: New → Preparing → Ready → Collected, pickup-code check, cash to collect |
-| `admin.html` | Administration | Live overview, Breakfast / Lunch / Snacks order lists, reports (revenue, top dishes, CSV export), menu prices and sold-out switch, food schedule |
+| `login.html` | Everyone | Create account (students and staff: ID, mobile number, name, department, password) and sign in with ID or mobile. Admin sign-in and one-time first-admin setup |
+| `student.html` | Students | Choose canteen → menu → cart → GPay QR (exact amount) → token → **My Orders** with live tracking, "food is ready" notifications and a 2-minute cancel |
+| `staff.html` | College staff | The same ordering app, with **no time restrictions** (order breakfast, lunch or snacks anytime) and the 2-minute cancel |
+| `admin.html` | Administration | Live overview, **kitchen board** (New → Preparing → Ready → Collected, pickup-code check), Breakfast / Lunch / Snacks order lists, reports (CSV export), menu prices and sold-out switch, food schedule, registered **accounts** |
 | `rules.html` | Everyone | How to use, timings, ordering rules, conduct, disciplinary actions, help and refunds |
 
 A cart holding breakfast and lunch is placed as separate orders, one token per pickup time.
@@ -58,8 +58,9 @@ example, 9:15 AM to try pre-orders at any hour. Every open tab follows it.
 ### Try the live flow on one laptop
 
 Open three tabs: sign in as **Student** in one, **Staff** in another and **Admin** in the third.
-Each role keeps its own sign-in. Place an order as the student, then press *Start preparing* →
-*Mark ready* on the staff board. The student tab shows the notification and the tracker moves.
+Each role keeps its own sign-in. Place an order as the student or staff member, then in
+**Admin → Kitchen board** press *Start preparing* → *Mark ready*. The ordering tab shows the
+notification and the tracker moves. An order can be cancelled from My Orders for 2 minutes.
 
 ## Supabase (real backend)
 
@@ -68,12 +69,17 @@ phones and laptops:
 
 1. Copy `.env.example` to `.env` and fill in your project URL and publishable key.
 2. In Supabase open **SQL Editor**, paste `supabase/schema.sql` and press **Run**. This creates
-   the `orders`, `menu_overrides` and `token_counters` tables, the `next_token` function and
-   Realtime.
+   the `orders`, `menu_overrides`, `token_counters` and `accounts` tables, the token and account
+   functions, and Realtime. It is safe to run again after an update.
 3. Restart `npm run dev`. **Admin → Data & system** shows "Connected to Supabase".
+4. Open `login.html`, choose **Admin** and press *Set up the admin account* (works only once,
+   while no admin exists). Students and staff create their own accounts from the same page.
 
-> **Before real use:** sign-in is checked on the page only, and `schema.sql` contains open
-> *demo* RLS policies. For production, move logins to Supabase Auth (or the college ERP) and
+Passwords are stored as bcrypt hashes inside Supabase. The `accounts` table is closed to the
+browser; the app only reaches it through functions that never return a password, and the
+account list (with mobile numbers) needs the admin password.
+
+> **Before real use:** `schema.sql` still has open *demo* RLS policies on orders and menus. For production, move logins to Supabase Auth (or the college ERP) and
 > tighten the policies: students read and insert their own orders, staff update their canteen,
 > admins see everything.
 

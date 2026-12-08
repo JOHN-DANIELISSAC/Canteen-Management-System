@@ -737,3 +737,23 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .price { font-size: 22px; }
   .add { padding: 7px 12px; }
 }
+
+/* ───────────── Accounts (login page) ───────────── */
+.auth-mode { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: -8px 0 20px; }
+.auth-mode button { justify-content: center; }
+.grid-2-tight { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.phone { display: flex; align-items: stretch; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--paper); overflow: hidden; transition: border-color .25s, box-shadow .25s; }
+.phone:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(212, 180, 106, .22); }
+.phone b { display: grid; place-items: center; padding: 0 12px; background: var(--ivory); border-right: 1px solid var(--rule); font-size: 14px; color: var(--ink-2); }
+.field .phone input { border: 0; box-shadow: none; flex: 1; min-width: 0; border-radius: 0; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--emerald); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(14, 107, 58, .35); }
+.linkbtn:hover { color: var(--deep); }
+.switch-line { font-size: 14px; margin: 2px 0 0; }
+.staff-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; background: #efe3f6; color: #5b2a78; }
+.cancel-btn { border: 1.5px solid #e8c3bd; background: #fdf3f1; color: var(--red); font-weight: 800; border-radius: 12px; padding: 10px 14px; width: 100%; margin-top: 12px; transition: all .25s; font-variant-numeric: tabular-nums; }
+.cancel-btn:hover { background: var(--red); color: #fff; border-color: var(--red); }
+@media (max-width: 560px) { .grid-2-tight { grid-template-columns: 1fr; } }
+/* Kitchen board inside the admin panel */
+#main .board { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+.ticket .tk { white-space: nowrap; }
+.ticket-foot { flex-wrap: wrap; gap: 8px; }

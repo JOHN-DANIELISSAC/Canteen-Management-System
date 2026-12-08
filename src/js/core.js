@@ -99,8 +99,9 @@ const Store = {
   logout(role) { localStorage.removeItem(KEY("session." + role)); },
 
   /* cart: { canteen, items: { itemId: qty } } */
-  cart() { return this.get("cart", { canteen: null, items: {} }); },
-  saveCart(c) { this.set("cart", c); document.dispatchEvent(new CustomEvent("cart")); },
+  cartKey() { return document.body?.dataset.role === "staff" ? "cart.staff" : "cart"; },
+  cart() { return this.get(this.cartKey(), { canteen: null, items: {} }); },
+  saveCart(c) { this.set(this.cartKey(), c); document.dispatchEvent(new CustomEvent("cart")); },
 
   notifications(studentId) { return this.get("notes." + studentId, []); },
   pushNote(studentId, note) { const n = this.notifications(studentId); n.unshift(note); this.set("notes." + studentId, n.slice(0, 30)); },
@@ -174,7 +175,9 @@ const CREST = `
 </svg>`;
 
 function chrome(active = "") {
-  const pageRole = { student: "student", orders: "student", staff: "staff", admin: "admin" }[active];
+  const appRole = document.body.dataset.role; // "staff" on staff.html (same ordering app)
+  const pageRole = ["student", "orders"].includes(active) ? (appRole || "student") : { staff: "staff", admin: "admin" }[active];
+  const orderPage = appRole === "staff" ? "staff.html" : "student.html";
   const s = Store.session(pageRole);
   const home = s ? (s.role === "student" ? "student.html" : s.role === "staff" ? "staff.html" : "admin.html") : "login.html";
   const top = document.createElement("div");
@@ -202,10 +205,10 @@ function chrome(active = "") {
       </a>
       <nav class="main-nav" id="mainNav">
         <a href="index.html" class="${active === "home" ? "on" : ""}">Home</a>
-        <a href="student.html" class="${active === "student" ? "on" : ""}">Order Food</a>
-        <a href="student.html#orders" class="${active === "orders" ? "on" : ""}">My Orders</a>
+        <a href="${orderPage}" class="${active === "student" ? "on" : ""}">Order Food</a>
+        <a href="${orderPage}#orders" class="${active === "orders" ? "on" : ""}">My Orders</a>
         <a href="rules.html" class="${active === "rules" ? "on" : ""}">Rules</a>
-        <a href="staff.html" class="${active === "staff" ? "on" : ""}">Staff</a>
+        ${appRole === "staff" ? "" : `<a href="staff.html">Staff</a>`}
         <a href="admin.html" class="${active === "admin" ? "on" : ""}">Admin</a>
       </nav>
       <button class="burger" id="burger" aria-label="Menu"><span></span><span></span></button>

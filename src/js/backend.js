@@ -107,3 +107,83 @@ export async function boot() {
   await Promise.race([pending, new Promise((r) => setTimeout(r, 1500))]);
   return Remote;
 }
+
+/* ───────────── Accounts (sign up / sign in) ─────────────
+   Supabase: bcrypt-hashed passwords checked inside the database (see
+   supabase/schema.sql). Local demo mode: accounts live in this browser,
+   with SHA-256 hashed passwords. */
+const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const localAccounts = () => Store.get("accounts", []);
+const publicPart = ({ id, role, name, mobile, department }) => ({ id, role, name, mobile, department: department || null });
+const friendly = (error) => {
+  const m = error?.message || String(error);
+  if (/Could not find the function|does not exist|schema cache/i.test(m)) return "Accounts aren’t set up on the server yet. Ask the admin to run supabase/schema.sql in Supabase.";
+  return m.replace(/^.*?ERROR:\s*/, "");
+};
+const valid = { mobile: (m) => /^[6-9]\d{9}$/.test(m) };
+
+export const Auth = {
+  async register({ id, role, name, mobile, department, password }) {
+    id = id.trim().toUpperCase(); name = name.trim(); mobile = mobile.trim();
+    if (!["student", "staff"].includes(role)) throw new Error("Only student and staff accounts can be created here.");
+    if (id.length < 3) throw new Error("Please enter a valid ID.");
+    if (name.length < 2) throw new Error("Please enter your full name.");
+    if (!valid.mobile(mobile)) throw new Error("Enter a valid 10-digit mobile number.");
+    if (password.length < 6) throw new Error("Password must be at least 6 characters.");
+    if (Remote.mode === "supabase") {
+      const { data, error } = await sb.rpc("register_account", { p_id: id, p_role: role, p_name: name, p_mobile: mobile, p_department: department || "", p_password: password });
+      if (error) throw new Error(friendly(error));
+      return data;
+    }
+    const all = localAccounts();
+    if (all.some((a) => a.id === id)) throw new Error("An account with this ID already exists. Please sign in.");
+    if (all.some((a) => a.role === role && a.mobile === mobile)) throw new Error("This mobile number is already registered.");
+    const salt = crypto.getRandomValues(new Uint32Array(2)).join("");
+    const acc = { id, role, name, mobile, department: department?.trim() || null, salt, hash: await sha(salt + password), createdAt: Date.now() };
+    Store.set("accounts", [...all, acc]);
+    return publicPart(acc);
+  },
+  async login(login, role, password) {
+    login = login.trim();
+    if (Remote.mode === "supabase") {
+      const { data, error } = await sb.rpc("login_account", { p_login: login, p_role: role, p_password: password });
+      if (error) throw new Error(friendly(error));
+      return data;
+    }
+    const a = localAccounts().find((x) => x.role === role && (x.id === login.toUpperCase() || x.mobile === login));
+    if (!a || a.hash !== (await sha(a.salt + password))) throw new Error("Wrong ID / mobile number or password.");
+    return publicPart(a);
+  },
+  async adminExists() {
+    if (Remote.mode === "supabase") {
+      const { data, error } = await sb.rpc("admin_exists");
+      if (error) throw new Error(friendly(error));
+      return !!data;
+    }
+    return localAccounts().some((a) => a.role === "admin");
+  },
+  async setupFirstAdmin({ id, name, mobile, password }) {
+    if (!valid.mobile(mobile.trim())) throw new Error("Enter a valid 10-digit mobile number.");
+    if (password.length < 8) throw new Error("Admin password must be at least 8 characters.");
+    if (Remote.mode === "supabase") {
+      const { data, error } = await sb.rpc("setup_first_admin", { p_id: id, p_name: name, p_mobile: mobile.trim(), p_password: password });
+      if (error) throw new Error(friendly(error));
+      return data;
+    }
+    if (await this.adminExists()) throw new Error("An admin account already exists. Please sign in.");
+    const salt = crypto.getRandomValues(new Uint32Array(2)).join("");
+    const acc = { id: id.trim().toUpperCase(), role: "admin", name: name.trim(), mobile: mobile.trim(), department: null, salt, hash: await sha(salt + password), createdAt: Date.now() };
+    Store.set("accounts", [...localAccounts(), acc]);
+    return publicPart(acc);
+  },
+  async listAccounts(adminId, password) {
+    if (Remote.mode === "supabase") {
+      const { data, error } = await sb.rpc("list_accounts", { p_admin_id: adminId, p_password: password });
+      if (error) throw new Error(friendly(error));
+      return data;
+    }
+    await this.login(adminId, "admin", password); // throws if wrong
+    return localAccounts().map((a) => ({ ...publicPart(a), created_at: new Date(a.createdAt).toISOString() })).reverse();
+  },
+};
+window.Auth = Auth;

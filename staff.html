@@ -3,29 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kitchen Board · VCW Smart Canteen</title>
+  <title>Staff Orders · VCW Smart Canteen</title>
   <meta name="theme-color" content="#0a3a23">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/css/style.css">
 </head>
-<body>
+<body data-role="staff">
   <main class="app">
-    <div class="wrap">
-      <div class="app-head">
-        <div>
-          <div class="crumbs"><span>Staff</span> <span>/</span> <span id="crumbName"></span></div>
-          <h1 class="lines" id="title">Kitchen <em>board</em></h1>
-        </div>
-        <div class="tools">
-          <select id="canteenSel" aria-label="Canteen"></select>
-          <div class="seg" id="catSeg"></div>
-        </div>
-      </div>
-      <div class="kpis stagger" id="kpis"></div>
-      <div class="board" id="board"></div>
-    </div>
+    <div class="wrap" id="view"></div>
   </main>
+  <button class="cart-fab" id="cartFab"><span id="fabCount">0 items</span><span>View cart →</span></button>
 
-  <script type="module" src="/src/pages/staff.js"></script>
+  <script type="module" src="/src/pages/student.js"></script>
 </body>
 </html>

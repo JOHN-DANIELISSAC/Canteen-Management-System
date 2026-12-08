@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Admin: live overview · Breakfast / Lunch / Snacks order lists · reports ·
-   menu & schedule · data
+   Admin: live overview · kitchen board · Breakfast / Lunch / Snacks order
+   lists · reports · menu & schedule · accounts · data.
+   All monitoring lives here; students and staff only order.
    ========================================================================== */
-import { boot } from "../js/backend.js";
+import { boot, Auth } from "../js/backend.js";
 const remote = await boot();
 
 const me = requireRole("admin");
@@ -10,16 +11,19 @@ if (me) { chrome("admin"); footer(); seedDemo(); }
 
 const VIEWS = [
   ["overview", "Live overview", "◉"],
+  ["kitchen", "Kitchen board", "▦"],
   ["breakfast", "Breakfast orders", "☀"],
   ["lunch", "Lunch orders", "◐"],
   ["snacks", "Snacks & evening", "☕"],
   ["reports", "Reports", "▤"],
   ["menu", "Menu & schedule", "✎"],
+  ["accounts", "Accounts", "☺"],
   ["settings", "Data & system", "⚙"],
 ];
 let view = (location.hash.slice(1) || "overview");
 if (!VIEWS.find((v) => v[0] === view)) view = "overview";
 let fCanteen = "all", fStatus = "live", fSearch = "", menuCanteen = "annapoorna", reportRange = "today";
+let kCanteen = "annapoorna", kCat = "all", accList = null;
 let lastIds = new Set(Store.orders().map((o) => o.id));
 const flash = new Set();
 
@@ -32,7 +36,7 @@ function side() {
   const today = Store.orders().filter(isToday);
   const n = (cat) => today.filter((o) => o.category === cat && LIVE.includes(o.status)).length;
   $("#side").innerHTML = `<h5>Control room</h5>` + VIEWS.map(([id, label, ic]) => {
-    const count = id === "overview" ? today.filter((o) => LIVE.includes(o.status)).length : CATEGORIES.find((c) => c.id === id) ? n(id) : 0;
+    const count = id === "overview" || id === "kitchen" ? (id === "kitchen" ? today.filter((o) => o.status === "placed").length : today.filter((o) => LIVE.includes(o.status)).length) : CATEGORIES.find((c) => c.id === id) ? n(id) : 0;
     return `<button class="${view === id ? "on" : ""}" data-v="${id}"><span style="width:18px;text-align:center;color:var(--gold-2)">${ic}</span>${label}${count ? `<span class="n">${count}</span>` : ""}</button>`;
   }).join("") + `<div class="who"><b>${esc(me.name)}</b>${esc(me.id)} · ${remote.mode === "supabase" ? "Supabase live" : "Local demo"}</div>`;
   $$("#side button").forEach((b) => (b.onclick = () => { view = b.dataset.v; location.hash = view; }));
@@ -43,7 +47,7 @@ function render() {
   side();
   const label = VIEWS.find((v) => v[0] === view)[1];
   $("#crumb").textContent = label;
-  ({ overview, breakfast: () => orderList("breakfast"), lunch: () => orderList("lunch"), snacks: () => orderList("snacks"), reports, menu, settings })[view]();
+  ({ overview, kitchen, accounts, breakfast: () => orderList("breakfast"), lunch: () => orderList("lunch"), snacks: () => orderList("snacks"), reports, menu, settings })[view]();
   $$("tr.flash").forEach((r) => setTimeout(() => r.classList.remove("flash"), 1600));
 }
 
@@ -91,7 +95,7 @@ function orderList(cat) {
   let list = all.filter((o) => fCanteen === "all" || o.canteen === fCanteen);
   if (fStatus === "live") list = list.filter((o) => LIVE.includes(o.status));
   else if (fStatus !== "all") list = list.filter((o) => o.status === fStatus);
-  if (fSearch) { const q = fSearch.toLowerCase(); list = list.filter((o) => [o.token, o.student.id, o.student.name, ...o.items.map((i) => i.name)].join(" ").toLowerCase().includes(q)); }
+  if (fSearch) { const q = fSearch.toLowerCase(); list = list.filter((o) => [o.token, o.student.id, o.student.name, isStaffOrder(o) ? "staff" : "student", ...o.items.map((i) => i.name)].join(" ").toLowerCase().includes(q)); }
   list.sort((a, b) => a.createdAt - b.createdAt);
 
   // kitchen summary: quantities to prepare
@@ -121,13 +125,123 @@ function orderList(cat) {
   wireActions(); motion($("#main"));
 }
 
+const isStaffOrder = (o) => (o.role || o.student.role) === "staff";
+const who = (o) => (isStaffOrder(o) ? ` <span class="staff-tag">Staff</span>` : "");
+const cancelledBy = (o) => { const h = [...o.history].reverse().find((x) => x.status === "cancelled"); return h ? h.by : ""; };
+
+/* ───────────── Kitchen board (moved here from the staff page) ───────────── */
+function kitchen() {
+  const c = canteenById(kCanteen);
+  const all = Store.orders().filter((o) => o.canteen === kCanteen && isToday(o));
+  const list = all.filter((o) => kCat === "all" || o.category === kCat);
+  const count = (k) => all.filter((o) => o.category === k && LIVE.includes(o.status)).length;
+  const live = all.filter((o) => LIVE.includes(o.status));
+  const done = all.filter((o) => o.status === "collected");
+  const cashDue = live.filter((o) => !o.paid).reduce((s, o) => s + o.total, 0);
+  const lunchQty = all.filter((o) => o.category === "lunch" && o.status !== "cancelled").reduce((s, o) => s + o.items.reduce((a, i) => a + i.qty, 0), 0);
+  const cols = [["placed", "New orders"], ["preparing", "Preparing"], ["ready", "Ready for pickup"], ["collected", "Collected"]];
+  $("#main").innerHTML = `
+    <div class="panel-head" style="padding:0 0 18px;border:0;flex-wrap:wrap;gap:12px">
+      <div><h3 class="h3" style="color:var(--deep)">${esc(c.name)}</h3><small>New → Preparing → Ready → Collected. Hand-over needs the customer’s 4-digit pickup code.</small></div>
+      <div class="tools">
+        <select id="kC">${CANTEENS.map((x) => `<option value="${x.id}" ${x.id === kCanteen ? "selected" : ""}>${x.name}</option>`).join("")}</select>
+        <div class="seg">${[["all", "All"], ...CATEGORIES.map((k) => [k.id, k.label])].map(([k, l]) => `<button data-kc="${k}" class="${kCat === k ? "on" : ""}">${l}${k !== "all" ? ` <span class="n">${count(k)}</span>` : ""}</button>`).join("")}</div>
+      </div>
+    </div>
+    <div class="kpis stagger">
+      <div class="kpi dark"><span>Live orders</span><b>${live.length}</b><small>${live.filter((o) => o.status === "placed").length} new · ${live.filter((o) => o.status === "ready").length} awaiting pickup</small><span class="live pill s-ready">Live</span></div>
+      <div class="kpi"><span>Lunch to prepare</span><b>${lunchQty}</b><small>plates · ready by ${c.windows.lunch.pickup.split("·")[0]}</small></div>
+      <div class="kpi"><span>Collected today</span><b>${done.length}</b><small>${rupee(done.reduce((s, o) => s + o.total, 0))} served</small></div>
+      <div class="kpi"><span>${c.payments.includes("cash") ? "Cash to collect" : "Payments"}</span><b>${c.payments.includes("cash") ? rupee(cashDue) : "GPay"}</b><small>${c.payments.includes("cash") ? "from pending cash orders" : "All orders prepaid"}</small></div>
+    </div>
+    <div class="board">${cols.map(([st, label]) => {
+      const items = list.filter((o) => o.status === st).sort((a, b) => (st === "collected" ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
+      return `<div class="col"><div class="col-head"><b>${pill(st).replace(STATUS[st].short, label)}</b><span class="count">${items.length}</span></div>
+        ${items.slice(0, st === "collected" ? 8 : 50).map(ticket).join("") || `<p class="muted center" style="font-size:13px;padding:20px 0">Nothing here</p>`}</div>`;
+    }).join("")}</div>`;
+  $("#kC").onchange = (e) => { kCanteen = e.target.value; render(); };
+  $$("[data-kc]").forEach((b) => (b.onclick = () => { kCat = b.dataset.kc; render(); }));
+  $$("[data-kact]").forEach((b) => (b.onclick = () => kitchenAct(b.dataset.id, b.dataset.kact)));
+  $("#main .kpis").classList.add("in");
+}
+function ticket(o) {
+  const next = { placed: ["preparing", "Start preparing"], preparing: ["ready", "Mark ready"], ready: ["collected", "Hand over"] }[o.status];
+  return `<div class="ticket ${flash.has(o.id) ? "fresh" : ""}">
+    <div class="ticket-top"><div><div class="tk">${o.token}</div><small>${esc(o.student.name)}${who(o)} · ${esc(o.student.id)}</small></div>
+      <div style="text-align:right"><span class="chip ${o.category === "lunch" ? "gold" : o.category === "snacks" ? "" : "green"}">${catLabel(o.category)}</span><br><small>${fmtTime(o.createdAt)}</small></div></div>
+    <ul>${o.items.map((i) => `<li><span>${esc(i.name)}</span><b>× ${i.qty}</b></li>`).join("")}</ul>
+    <div class="ticket-foot"><small>${o.payment === "cash" ? (o.paid ? "Cash · paid" : `<b style="color:var(--amber)">Collect ${rupee(o.total)} cash</b>`) : `GPay · ${rupee(o.total)}`}<br>Pickup ${isStaffOrder(o) ? "ASAP" : o.pickup.split("·")[0]}</small>
+      <span class="act">${o.status === "placed" ? `<button data-kact="cancelled" data-id="${o.id}" title="Cancel">✕</button>` : ""}${next ? `<button class="go" data-kact="${next[0]}" data-id="${o.id}">${next[1]}</button>` : ""}</span></div>
+  </div>`;
+}
+function kitchenAct(id, status) {
+  const o = Store.order(id);
+  if (status === "cancelled") {
+    const m = modal(`<div class="modal-head"><span class="eyebrow">Cancel order</span><h3>Cancel ${o.token}?</h3><p class="muted">${esc(o.student.name)} is notified immediately${o.paid ? " and the GPay amount is marked for refund" : ""}.</p></div>
+      <div class="modal-actions"><button class="btn ghost" data-close>Keep order</button><button class="btn dark" id="yes">Cancel order</button></div>`);
+    $("#yes", m).onclick = () => { Store.setStatus(id, "cancelled", "admin"); closeModal(); toast(`${o.token} cancelled`, "warn"); };
+    return;
+  }
+  if (status === "collected") {
+    const m = modal(`<div class="modal-head"><span class="eyebrow">Hand over · ${o.token}</span><h3>Verify pickup code</h3><p class="muted">Ask ${esc(o.student.name)} for the 4-digit code shown in their My Orders page.${!o.paid ? ` Collect <b>${rupee(o.total)}</b> in cash.` : ""}</p></div>
+      <label class="field"><span>Pickup code</span><input id="code" inputmode="numeric" maxlength="4" placeholder="••••" style="font-size:28px;letter-spacing:.4em;text-align:center"></label>
+      <div class="form-error mt" id="cerr"></div>
+      <div class="modal-actions"><button class="btn ghost" data-close>Back</button><button class="btn" id="ok">Confirm hand-over</button></div>`);
+    setTimeout(() => $("#code", m).focus(), 100);
+    $("#ok", m).onclick = () => {
+      if ($("#code", m).value.trim() !== o.code) return ($("#cerr", m).textContent = "Code doesn’t match. Check the customer’s screen.");
+      Store.setStatus(id, "collected", "admin"); closeModal(); toast(`<b>${o.token}</b> handed over — added to reports`, "good");
+    };
+    $("#code", m).onkeydown = (e) => e.key === "Enter" && $("#ok", m).click();
+    return;
+  }
+  Store.setStatus(id, status, "admin");
+  toast(status === "ready" ? `<b>${o.token}</b> marked ready — customer notified` : `${o.token} → ${STATUS[status].label}`, status === "ready" ? "good" : "");
+}
+function chime() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [660, 880].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.0001, a.currentTime + i * .18); g.gain.exponentialRampToValueAtTime(.15, a.currentTime + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + i * .18 + .35); o.start(a.currentTime + i * .18); o.stop(a.currentTime + i * .18 + .4); }); } catch {} }
+
+/* ───────────── Accounts ───────────── */
+function accounts() {
+  if (!accList) {
+    $("#main").innerHTML = `
+      <div class="panel" data-reveal style="max-width:520px"><div class="panel-head"><div><h3>Registered accounts</h3><small>Students and staff who created an account. Mobile numbers are private — confirm your admin password to view.</small></div></div>
+        <div class="panel-body"><form class="form-grid" id="accForm">
+          <label class="field"><span>Admin password</span><input id="accPw" type="password" required autocomplete="current-password" placeholder="••••••••"></label>
+          <div class="form-error" id="accErr"></div>
+          <button class="btn" type="submit" id="accBtn">Show accounts <span class="arr">→</span></button>
+        </form></div></div>`;
+    $("#accForm").onsubmit = async (e) => {
+      e.preventDefault(); $("#accBtn").disabled = true; $("#accErr").textContent = "";
+      try { accList = await Auth.listAccounts(me.id, $("#accPw").value); render(); }
+      catch (err) { $("#accErr").textContent = err.message; $("#accBtn").disabled = false; }
+    };
+    motion($("#main")); return;
+  }
+  const n = (r) => accList.filter((a) => a.role === r).length;
+  $("#main").innerHTML = `
+    <div class="kpis stagger">
+      <div class="kpi dark"><span>Total accounts</span><b>${accList.length}</b><small>registered users</small></div>
+      <div class="kpi"><span>Students</span><b>${n("student")}</b><small>order 8 – 10 AM</small></div>
+      <div class="kpi"><span>Staff</span><b>${n("staff")}</b><small>order anytime</small></div>
+      <div class="kpi"><span>Admins</span><b>${n("admin")}</b><small>control room</small></div>
+    </div>
+    <div class="panel" data-reveal><div class="panel-head"><div><h3>All accounts</h3><small>Newest first</small></div><div class="tools"><button class="btn ghost sm" id="accRefresh">Hide again</button></div></div>
+      ${accList.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Name</th><th>Role</th><th>Mobile</th><th>Department</th><th>Joined</th></tr></thead><tbody>
+        ${accList.map((a) => `<tr><td class="tk">${esc(a.id)}</td><td><b>${esc(a.name)}</b></td><td>${a.role === "staff" ? `<span class="staff-tag">Staff</span>` : a.role === "admin" ? `<span class="chip">Admin</span>` : "Student"}</td>
+          <td>+91 ${esc(a.mobile)}</td><td>${esc(a.department || "—")}</td><td>${a.created_at ? new Date(a.created_at).toLocaleDateString("en-IN") : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="panel-body"><p class="muted">No accounts yet.</p></div>`}
+    </div>`;
+  $("#accRefresh").onclick = () => { accList = null; render(); };
+  $("#main .kpis").classList.add("in"); motion($("#main"));
+}
+
 function table(list, compact = false) {
   if (!list.length) return `<div class="panel-body"><div class="empty" style="padding:40px"><h3 style="font-size:26px">No orders here</h3><p class="muted" style="margin:0">New orders appear the moment students place them.</p></div></div>`;
-  return `<div class="table-wrap"><table class="tbl"><thead><tr><th>Token</th><th>Canteen</th>${compact ? "<th>Type</th>" : ""}<th>Student</th><th>Items</th><th>Placed</th><th>Pickup</th><th>Payment</th><th class="num">Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table class="tbl"><thead><tr><th>Token</th><th>Canteen</th>${compact ? "<th>Type</th>" : ""}<th>Ordered by</th><th>Items</th><th>Placed</th><th>Pickup</th><th>Payment</th><th class="num">Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>
     ${list.map((o) => {
       const next = { placed: ["preparing", "Prepare"], preparing: ["ready", "Ready"], ready: ["collected", "Done ✓"] }[o.status];
       return `<tr class="${flash.has(o.id) ? "flash" : ""}"><td class="tk">${o.token}</td><td>${canteenById(o.canteen).name.split(" ")[0]}</td>${compact ? `<td>${catLabel(o.category)}</td>` : ""}
-        <td><b>${esc(o.student.name)}</b><br><small class="muted">${esc(o.student.id)}</small></td>
+        <td><b>${esc(o.student.name)}</b>${who(o)}<br><small class="muted">${esc(o.student.id)}</small></td>
         <td class="items">${o.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(", ")}</td>
         <td>${fmtTime(o.createdAt)}</td><td>${o.pickup.split("·")[0]}</td>
         <td>${o.payment === "gpay" ? "GPay" : "Cash"}<br><small class="${o.paid ? "muted" : ""}" style="${o.paid ? "" : "color:var(--amber);font-weight:700"}">${o.paid ? "Paid" : "Due"}</small></td>
@@ -138,7 +252,7 @@ function table(list, compact = false) {
 function wireActions() {
   $$("[data-act]").forEach((b) => (b.onclick = () => {
     const o = Store.order(b.dataset.id); const s = b.dataset.act;
-    if (s === "cancelled" && !confirm(`Cancel ${o.token}? The student will be notified.`)) return;
+    if (s === "cancelled" && !confirm(`Cancel ${o.token}? ${o.student.name} will be notified.`)) return;
     Store.setStatus(o.id, s, "admin");
     toast(s === "collected" ? `<b>${o.token}</b> completed — added to reports` : `${o.token} → ${STATUS[s].label}`, s === "collected" || s === "ready" ? "good" : "");
   }));
@@ -192,7 +306,7 @@ function reports() {
     <div class="panel" data-reveal><div class="panel-head"><div><h3>Completed orders</h3><small>${done.length} records</small></div></div>${table(done.sort((a, b) => b.createdAt - a.createdAt), true)}</div>`;
   $$("[data-r]").forEach((b) => (b.onclick = () => { reportRange = b.dataset.r; render(); }));
   $("#csv").onclick = () => {
-    const rows = [["Token", "Date", "Time", "Canteen", "Category", "Register No", "Student", "Items", "Payment", "Amount", "Status"]]
+    const rows = [["Token", "Date", "Time", "Canteen", "Category", "ID", "Name", "Role", "Items", "Payment", "Amount", "Status"]]
       .concat(all.map((o) => [o.token, new Date(o.createdAt).toLocaleDateString("en-IN"), fmtTime(o.createdAt), canteenById(o.canteen).name, catLabel(o.category), o.student.id, o.student.name, o.items.map((i) => `${i.qty}x ${i.name}`).join("; "), o.payment, o.total, STATUS[o.status].label]));
     const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `vcw-canteen-report-${todayKey()}-${reportRange}.csv`; a.click();
@@ -254,9 +368,9 @@ function settings() {
 Sync.on(() => {
   const ids = Store.orders().map((o) => o.id);
   const added = ids.filter((id) => !lastIds.has(id));
-  if (added.length && lastIds.size) { added.forEach((id) => { flash.add(id); setTimeout(() => flash.delete(id), 3000); }); toast(`🔔 ${added.length} new order${added.length > 1 ? "s" : ""}`, "good"); }
+  if (added.length && lastIds.size) { added.forEach((id) => { flash.add(id); setTimeout(() => flash.delete(id), 3000); }); toast(`🔔 ${added.length} new order${added.length > 1 ? "s" : ""}`, "good"); if (view === "kitchen") chime(); }
   lastIds = new Set(ids);
-  if (document.activeElement?.matches("input.price-in, #fQ")) return; // don't disturb typing
+  if (document.activeElement?.matches("input.price-in, #fQ, #accPw, #code") || $(".modal-wrap.in")) return; // don't disturb typing
   render();
 });
 if (me) { render(); motion(); }

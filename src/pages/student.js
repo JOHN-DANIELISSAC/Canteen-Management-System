@@ -1,10 +1,17 @@
 /* ==========================================================================
-   Student app: pick canteen → menu → cart → GPay/cash → My Orders (live)
+   Ordering app for students (student.html) and staff (staff.html).
+   Pick canteen → menu → cart → GPay/cash → My Orders (live).
+   Staff order with no time limits. Anyone can cancel within 2 minutes.
    ========================================================================== */
 import { boot } from "../js/backend.js";
 await boot();
 
-const me = requireRole("student");
+const ROLE = document.body.dataset.role === "staff" ? "staff" : "student";
+const STAFF = ROLE === "staff";
+const CANCEL_MS = 2 * 60 * 1000; // orders can be cancelled for 2 minutes after placing
+const me = requireRole(ROLE);
+/* Staff have no time restriction: every category is always open for them. */
+const win = (c, cat) => (STAFF ? { open: true, reason: "Staff · order anytime", left: null } : windowState(c, cat));
 if (me) {
   chrome(location.hash.startsWith("#orders") ? "orders" : "student");
   footer();
@@ -76,19 +83,19 @@ function renderPicker() {
         <b>${active.length} active order${active.length > 1 ? "s" : ""}</b> — ${active.map((o) => `${o.token} · ${STATUS[o.status].short}`).join(", ")}<span style="margin-left:auto">Track →</span></a>` : ""}
     <div class="pick-grid">
       ${CANTEENS.map((c, i) => {
-        const open = canteenOpen(c);
-        const bf = windowState(c, "breakfast");
+        const open = STAFF || canteenOpen(c);
+        const bf = win(c, "breakfast");
         return `
         <a class="pick" href="#canteen/${c.id}" data-reveal style="--d:${i * 120}">
           <div class="pick-img">${foodImg(COVER[c.id], c.name)}
             <span class="chip gold">${c.kind}</span>
-            <span class="chip ${open ? "green" : "red"} open-tag">${open ? "● Open now" : "Closed"}</span>
+            <span class="chip ${open ? "green" : "red"} open-tag">${STAFF ? "● Order anytime" : open ? "● Open now" : "Closed"}</span>
           </div>
           <div class="pick-body">
             <h3>${c.name}</h3>
             <p>${esc(c.blurb)}</p>
             <div class="pick-meta">
-              <span class="chip">${bf.open ? "Pre-order open · till 10 AM" : "Pre-order 8 – 10 AM"}</span>
+              <span class="chip">${STAFF ? "Staff · no time limit" : bf.open ? "Pre-order open · till 10 AM" : "Pre-order 8 – 10 AM"}</span>
               <span class="chip">Lunch ${c.windows.lunch.pickupAt ? fmtHM(c.windows.lunch.pickupAt) : ""}</span>
               <span class="chip ${c.payments.includes("cash") ? "gold" : ""}">${c.payments.includes("cash") ? "GPay + Cash" : "GPay only"}</span>
             </div>
@@ -104,7 +111,7 @@ function renderMenu(cid, cat) {
   const c = canteenById(cid);
   if (!cat || !CATEGORIES.find((x) => x.id === cat)) {
     // default to the first category that is open now
-    cat = (CATEGORIES.find((x) => windowState(c, x.id).open) || CATEGORIES[0]).id;
+    cat = (CATEGORIES.find((x) => win(c, x.id).open) || CATEGORIES[0]).id;
   }
   state = { canteen: cid, cat };
   $("#view").innerHTML = `
@@ -114,7 +121,7 @@ function renderMenu(cid, cat) {
       <div class="in">
         <div><span class="eyebrow light">${esc(c.place)}</span><h2>${esc(c.blurb.split(".")[0])}.</h2><p>${esc(c.paymentNote)}</p></div>
         <div class="banner-facts">
-          <div class="f"><b>Order</b>8:00 – 10:00 AM</div>
+          <div class="f"><b>Order</b>${STAFF ? "Anytime (staff)" : "8:00 – 10:00 AM"}</div>
           <div class="f"><b>${cid === "madhuram" ? "Cake / lunch" : "Lunch"} ready</b>${c.windows.lunch.pickup}</div>
           <div class="f"><b>Evening</b>${c.evening}</div>
         </div>
@@ -133,22 +140,22 @@ function renderMenu(cid, cat) {
 function drawTabs() {
   const c = canteenById(state.canteen);
   $("#catTabs").innerHTML = CATEGORIES.map((k) => {
-    const w = windowState(c, k.id);
-    const note = k.id === "lunch" ? `Pre-order · ready ${c.windows.lunch.pickupAt ? fmtHM(c.windows.lunch.pickupAt) : ""}` : k.note;
+    const w = win(c, k.id);
+    const note = STAFF ? "Anytime · staff" : k.id === "lunch" ? `Pre-order · ready ${c.windows.lunch.pickupAt ? fmtHM(c.windows.lunch.pickupAt) : ""}` : k.note;
     return `<button class="cat-tab ${k.id === state.cat ? "on" : ""}" data-cat="${k.id}"><span class="ic">${ICON[k.icon]}</span><span><b>${k.label}</b><small>${note}</small></span><i class="state ${w.open ? "open" : ""}" title="${w.reason}"></i></button>`;
   }).join("");
   $$(".cat-tab").forEach((b) => (b.onclick = () => { history.replaceState(null, "", `#canteen/${state.canteen}/${b.dataset.cat}`); state.cat = b.dataset.cat; drawTabs(); drawDishes(true); }));
 }
 function drawDishes(anim) {
-  const c = canteenById(state.canteen); const w = windowState(c, state.cat);
+  const c = canteenById(state.canteen); const w = win(c, state.cat);
   const cart = Store.cart();
   const pct = w.open ? Math.max(4, Math.min(100, (w.left / (toMin(c.windows[state.cat].order[1]) - toMin(c.windows[state.cat].order[0]))) * 100)) : 0;
-  const msg = {
+  const msg = STAFF ? `Staff ordering — no time limit. Your order goes to the kitchen straight away; collect it when My Orders shows <b>Ready</b>. You can cancel within 2 minutes of placing it.` : {
     breakfast: w.open ? `Breakfast ordering is open — ${w.reason}. Collect at the counter once your token is ready.` : `${w.reason}. Breakfast can be ordered between 8:00 and 10:00 AM.`,
     lunch: w.open ? `Lunch pre-order is open — ${w.reason}. Your lunch will be ready at ${c.windows.lunch.pickup}.` : `${w.reason}. Lunch must be pre-ordered between 8:00 and 10:00 AM.`,
     snacks: w.open ? `Snacks can be bought anytime during service hours — no pre-order needed.` : `${w.reason}. Snacks are served 8:00 AM – 5:00 PM.`,
   }[state.cat];
-  $("#windowNote").innerHTML = `<div class="window-note ${w.open ? "open" : "closed"}">${w.open ? "●" : "◷"} <span>${msg}</span>${w.open && state.cat !== "snacks" ? `<span class="bar" title="time left"><i style="width:${pct}%"></i></span>` : ""}</div>`;
+  $("#windowNote").innerHTML = `<div class="window-note ${w.open ? "open" : "closed"}">${w.open ? "●" : "◷"} <span>${msg}</span>${w.open && !STAFF && state.cat !== "snacks" ? `<span class="bar" title="time left"><i style="width:${pct}%"></i></span>` : ""}</div>`;
   const items = Store.menu(state.canteen).filter((m) => m.cat === state.cat);
   $("#dishes").innerHTML = items.map((m) => {
     const q = cart.canteen === state.canteen ? cart.items[m.id] || 0 : 0;
@@ -183,7 +190,7 @@ function changeQty(id, d) {
     return;
   }
   if (d > 0) {
-    const w = windowState(canteenById(it.canteen), it.cat);
+    const w = win(canteenById(it.canteen), it.cat);
     if (!w.open) return toast(w.reason, "warn");
     if (!it.available) return toast("Sold out today", "warn");
     if ((cart.items[id] || 0) >= 10) return toast("Max 10 per item", "warn");
@@ -217,7 +224,7 @@ function drawCart() {
     <div class="cart-head"><div><h3>Your cart</h3><small class="muted" style="font-weight:600">${esc(c.name)}</small></div><button class="btn ghost sm" id="clearCart">Clear</button></div>
     <div class="cart-list">
       ${groups.map((g) => `
-        <div class="cart-group"><h5><span>${g.k.label}</span><span>Pickup ${c.windows[g.k.id].pickup.split("·")[0]}</span></h5>
+        <div class="cart-group"><h5><span>${g.k.label}</span><span>Pickup ${STAFF ? "when ready" : c.windows[g.k.id].pickup.split("·")[0]}</span></h5>
           ${g.items.map((l) => `<div class="cart-row"><i class="veg"></i><span class="nm">${esc(l.name)}<small>${rupee(l.price)} each</small></span><span class="qty"><button data-dec="${l.id}">−</button><span>${l.qty}</span><button data-inc="${l.id}">+</button></span><span class="amt">${rupee(l.qty * l.price)}</span></div>`).join("")}
         </div>`).join("")}
     </div>
@@ -235,12 +242,13 @@ document.addEventListener("click", (e) => { const cart = $("#cart"); if (cart &&
 /* ───────────── 3 · Checkout ───────────── */
 function checkout() {
   const lines = cartLines(); const cart = Store.cart(); const c = canteenById(cart.canteen);
-  const closed = lines.filter((l) => !windowState(c, l.cat).open || !l.available);
+  const closed = lines.filter((l) => !win(c, l.cat).open || !l.available);
   if (closed.length) {
     toast(`${closed.map((l) => l.name).join(", ")} can’t be ordered right now and ${closed.length > 1 ? "were" : "was"} removed.`, "warn");
     closed.forEach((l) => delete cart.items[l.id]); Store.saveCart(cart); drawDishes(); drawCart();
     if (!Object.keys(cart.items).length) return;
   }
+  const pickupOf = (cat) => (STAFF ? "As soon as ready" : c.windows[cat].pickup);
   const L = cartLines(); const total = L.reduce((s, x) => s + x.qty * x.price, 0);
   const groups = CATEGORIES.map((k) => ({ k, items: L.filter((l) => l.cat === k.id) })).filter((g) => g.items.length);
   let pay = c.payments[0];
@@ -255,7 +263,7 @@ function checkout() {
       <div class="modal-head"><span class="eyebrow">Step 1 of 3 · Review</span><h3>Confirm your order</h3><p class="muted">${esc(c.name)} · ${esc(c.place)}</p></div>
       <div class="split-note">
         ${groups.map((g) => `<div class="row"><span><b>${g.k.label}</b> · ${g.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(", ")}</span><b>${rupee(g.items.reduce((s, i) => s + i.qty * i.price, 0))}</b></div>
-          <div class="row" style="margin-top:-6px"><small class="muted" style="font-weight:600">Pickup: ${c.windows[g.k.id].pickup}</small></div>`).join("")}
+          <div class="row" style="margin-top:-6px"><small class="muted" style="font-weight:600">Pickup: ${pickupOf(g.k.id)}</small></div>`).join("")}
       </div>
       <div class="bill" style="margin-top:14px"><div class="tot"><span>Total payable</span><span>${rupee2(total)}</span></div></div>
       <h4 style="margin:18px 0 0;font-size:13px;letter-spacing:.1em;text-transform:uppercase">Payment method</h4>
@@ -294,7 +302,7 @@ function checkout() {
 
   const place = async (method) => {
     // re-check the clock at the moment of placing
-    const late = groups.filter((g) => !windowState(c, g.k.id).open);
+    const late = groups.filter((g) => !win(c, g.k.id).open);
     if (late.length) { toast(`${late.map((g) => g.k.label).join(", ")} ordering closed just now.`, "warn"); closeModal(); drawDishes(); drawCart(); return; }
     const now = Clock.now().getTime(); const group = "G" + now.toString(36).toUpperCase();
     const tokens = [];
@@ -305,8 +313,9 @@ function checkout() {
         id: "ORD" + (now + i).toString(36).toUpperCase().slice(-7), group, token: `${c.code}-${n}`, canteen: c.id, category: g.k.id,
         items: g.items.map((x) => ({ id: x.id, name: x.name, price: x.price, qty: x.qty, img: x.img })),
         total: g.items.reduce((s, x) => s + x.qty * x.price, 0), payment: method, paid: method === "gpay",
-        status: "placed", student: { id: me.id, name: me.name }, createdAt: now, pickup: c.windows[g.k.id].pickup, pickupAt: c.windows[g.k.id].pickupAt,
-        history: [{ status: "placed", at: now, by: "student" }], code: String(1000 + Math.floor(Math.random() * 9000)),
+        status: "placed", student: { id: me.id, name: me.name, role: ROLE, mobile: me.mobile || "" }, role: ROLE, createdAt: now,
+        pickup: pickupOf(g.k.id), pickupAt: STAFF ? null : c.windows[g.k.id].pickupAt,
+        history: [{ status: "placed", at: now, by: ROLE }], code: String(1000 + Math.floor(Math.random() * 9000)),
         ref: method === "gpay" ? ($("#payRef", m)?.textContent || "") : "",
       };
     });
@@ -319,7 +328,7 @@ function checkout() {
         <svg class="check" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M30 52l13 13 27-29"/></svg>
         <span class="eyebrow plain">${method === "gpay" ? "Payment received · " + rupee2(total) : "Pay " + rupee2(total) + " in cash at pickup"}</span>
         <h3 class="h3" style="color:var(--deep);margin-top:8px">Order confirmed!</h3>
-        <p class="muted">We’ll notify you when your food is ready. Show your token and pickup code at the counter.</p>
+        <p class="muted">We’ll notify you when your food is ready. Show your token and pickup code at the counter. Changed your mind? You can cancel from My Orders within <b>2 minutes</b>.</p>
         <div class="tokens">${orders.map((o) => `<div class="token-row"><span class="token">${o.token}</span><div><b>${catLabel(o.category)}</b> · ${o.items.length} item${o.items.length > 1 ? "s" : ""} · ${rupee(o.total)}<small>Pickup ${o.pickup} · Code ${o.code}</small></div></div>`).join("")}</div>
         <div class="modal-actions" style="justify-content:center"><button class="btn ghost" data-close>Order more</button><a class="btn" href="#orders" id="goOrders">Track in My Orders <span class="arr">→</span></a></div>
       </div>`;
@@ -342,12 +351,38 @@ function renderOrders(focusId) {
     ${list.length ? `<div class="orders-list">${list.map(orderCard).join("")}</div>` : `
       <div class="empty" data-reveal>${ICON.bag.replace("<svg", '<svg style="width:70px;height:70px;color:var(--gold-2);margin:auto"')}
         <h3>${orderFilter === "active" ? "No active orders" : "No completed orders yet"}</h3>
-        <p class="muted">${orderFilter === "active" ? "Pick a canteen and place your first order — pre-orders close at 10:00 AM." : "Orders appear here once you collect them."}</p>
+        <p class="muted">${orderFilter === "active" ? (STAFF ? "Pick a canteen and order anytime — no time limits for staff." : "Pick a canteen and place your first order — pre-orders close at 10:00 AM.") : "Orders appear here once you collect them."}</p>
         <a class="btn mt" href="#">Browse canteens <span class="arr">→</span></a></div>`}`;
   $$(".seg button").forEach((b) => (b.onclick = () => { orderFilter = b.dataset.f; renderOrders(); }));
-  wireBell(); motion();
+  wireBell(); wireCancel(); motion();
   if (focusId) { const el = document.getElementById("o-" + focusId); el && el.scrollIntoView({ behavior: "smooth", block: "center" }); }
 }
+const cancelledBySelf = (o) => { const h = [...o.history].reverse().find((x) => x.status === "cancelled"); return !!h && h.by === (o.role || o.student.role || "student"); };
+const msLeft = (o) => CANCEL_MS - (Clock.now().getTime() - o.createdAt);
+const canCancel = (o) => o.status === "placed" && msLeft(o) > 0;
+const leftText = (o) => { const t = Math.max(0, Math.ceil(msLeft(o) / 1000)); return `${t / 60 | 0}:${String(t % 60).padStart(2, "0")}`; };
+function wireCancel() {
+  $$("[data-cancel]").forEach((b) => (b.onclick = () => {
+    const o = Store.order(b.dataset.cancel); if (!o) return;
+    const m = modal(`<div class="modal-head"><span class="eyebrow">Cancel order · ${o.token}</span><h3>Cancel this order?</h3>
+      <p class="muted">${o.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(", ")} from ${esc(canteenById(o.canteen).name)}.${o.paid ? ` Your GPay payment of <b>${rupee(o.total)}</b> will be refunded within 3 working days.` : ""}</p></div>
+      <div class="modal-actions"><button class="btn ghost" data-close>Keep order</button><button class="btn dark" id="yesCancel">Yes, cancel</button></div>`);
+    $("#yesCancel", m).onclick = () => {
+      const cur = Store.order(o.id);
+      if (!cur || !canCancel(cur)) { closeModal(); toast("Too late — the 2-minute cancel window has passed or the kitchen has started.", "warn"); return renderOrders(); }
+      known[o.id] = "cancelled"; saveKnown(); // no notification for our own cancel
+      Store.setStatus(o.id, "cancelled", ROLE);
+      closeModal(); toast(`${o.token} cancelled`, "warn"); renderOrders();
+    };
+  }));
+}
+/* Tick the cancel countdowns; redraw when one runs out. */
+setInterval(() => {
+  const spans = $$("[data-left]"); if (!spans.length) return;
+  let expired = false;
+  spans.forEach((sp) => { const o = Store.order(sp.dataset.left); if (!o || !canCancel(o)) expired = true; else sp.textContent = leftText(o); });
+  if (expired && location.hash.startsWith("#orders")) renderOrders();
+}, 1000);
 function orderCard(o) {
   const c = canteenById(o.canteen);
   const stepIdx = STATUS[o.status].step;
@@ -370,10 +405,11 @@ function orderCard(o) {
         <div class="oc-meta"><span>Total <b>${rupee(o.total)}</b></span><span>Payment <b>${o.payment === "gpay" ? "GPay" : "Cash"} · ${o.paid ? "Paid" : "Due at pickup"}</b></span><span>Pickup <b>${o.pickup}</b></span></div>
       </div>
       <div>
-        ${o.status === "cancelled" ? `<div class="window-note closed">This order was cancelled by the canteen. Any GPay payment is refunded within 3 working days.</div>` : `
+        ${o.status === "cancelled" ? `<div class="window-note closed">${cancelledBySelf(o) ? "You cancelled this order." : "This order was cancelled by the canteen."}${o.paid ? " Your GPay payment is refunded within 3 working days." : ""}</div>` : `
         <div class="track">${steps.map(([s, a, b], i) => `<div class="track-step ${i < stepIdx || (i === stepIdx && s === "collected") ? "done" : i === stepIdx ? "current" : ""} ${i <= stepIdx ? "done-ish" : ""}">
           <span class="track-dot"></span><div><b>${a}</b><small>${i <= stepIdx ? when(s) + " · " : ""}${b}</small></div></div>`).join("")}</div>
-        ${["placed", "preparing", "ready"].includes(o.status) ? `<div class="pickup-code"><div><small>Pickup code — show at counter</small></div><b>${o.code}</b></div>` : ""}`}
+        ${["placed", "preparing", "ready"].includes(o.status) ? `<div class="pickup-code"><div><small>Pickup code — show at counter</small></div><b>${o.code}</b></div>` : ""}
+        ${canCancel(o) ? `<button class="cancel-btn" data-cancel="${o.id}">Cancel order · <span data-left="${o.id}">${leftText(o)}</span> left</button>` : ""}`}
       </div>
     </div>
   </article>`;
